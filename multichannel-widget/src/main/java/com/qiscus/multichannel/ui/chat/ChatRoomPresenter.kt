@@ -5,6 +5,7 @@ import com.qiscus.multichannel.R
 import com.qiscus.multichannel.data.repository.QiscusChatRepository
 import com.qiscus.multichannel.util.MultichannelConst
 import com.qiscus.sdk.chat.core.data.model.*
+import com.qiscus.sdk.chat.core.data.remote.QiscusReplyNotAllowedException
 import com.qiscus.sdk.chat.core.event.QMessageDeletedEvent
 import com.qiscus.sdk.chat.core.event.QMessageReceivedEvent
 import com.qiscus.sdk.chat.core.event.QiscusChatRoomEvent
@@ -123,7 +124,7 @@ class ChatRoomPresenter(
         }
 
         var state = QMessage.STATE_PENDING
-        if (mustFailed(throwable, qiscusComment)) {
+        if (mustFailed(throwable, qiscusComment.isAttachment)) {
             qiscusComment.isDownloading = false
             state = QMessage.STATE_FAILED
         }
@@ -136,16 +137,6 @@ class ChatRoomPresenter(
 
         qiscusComment.status = state
         MultichannelConst.qiscusCore()!!.dataStore.addOrUpdate(qiscusComment)
-    }
-
-    private fun mustFailed(throwable: Throwable, qiscusComment: QMessage): Boolean {
-        //Error response from server
-        //Means something wrong with server, e.g user is not member of these room anymore
-        return throwable is HttpException && throwable.code() >= 400 ||
-                //if throwable from JSONException, e.g response from server not json as expected
-                throwable is JSONException ||
-                // if attachment type
-                qiscusComment.isAttachment
     }
 
     fun loadComments(count: Int) {
@@ -634,5 +625,23 @@ class ChatRoomPresenter(
         fun onSessionalChange(isSessional: Boolean)
 
         fun onLoadReply(targetComment: QMessage)
+    }
+
+    companion object {
+        /**
+         * True when a failed send must be shown as failed right away instead of staying pending.
+         */
+        internal fun mustFailed(throwable: Throwable, isAttachment: Boolean): Boolean {
+            //Error response from server
+            //Means something wrong with server, e.g user is not member of these room anymore
+            return throwable is HttpException && throwable.code() >= 400 ||
+                    //if throwable from JSONException, e.g response from server not json as expected
+                    throwable is JSONException ||
+                    // a reply to a system_event message: the SDK refuses it before sending, and
+                    // it fails the same way on every resend
+                    throwable is QiscusReplyNotAllowedException ||
+                    // if attachment type
+                    isAttachment
+        }
     }
 }
