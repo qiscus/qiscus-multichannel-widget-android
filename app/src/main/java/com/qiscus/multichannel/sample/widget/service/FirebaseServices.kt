@@ -43,14 +43,16 @@ class FirebaseServices : FirebaseMessagingService() {
     fun registerDeviceToken() {
         val qiscusCore = qiscusMultiChatEngine.get(MULTICHANNEL_CORE)
         val token: String? = qiscusCore.fcmToken
-        if (token != null) {
+        if (!token.isNullOrEmpty()) {
             FirebaseMessaging.getInstance().deleteToken()
-                .addOnCompleteListener {
-                    // need remove token before register again
+                .addOnSuccessListener {
+                    // the old token is gone: remove it from Qiscus, then register the new one
                     qiscusCore.removeDeviceToken(token)
                     getTokenFcm(qiscusCore)
                 }
                 .addOnFailureListener {
+                    // the old token is still valid: keep it registered (an OnComplete listener
+                    // would also run here and remove it at the same time)
                     qiscusCore.registerDeviceToken(token)
                 }
         } else {
