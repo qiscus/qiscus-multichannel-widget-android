@@ -294,14 +294,15 @@ class FirebaseServices : FirebaseMessagingService() {
     fun registerDeviceToken(qiscusCore: QiscusCore) {
         // check if device token is already registered
         val token: String? = qiscusCore.fcmToken
-        if (token != null) {
+        if (!token.isNullOrEmpty()) {
             FirebaseMessaging.getInstance().deleteToken()
-                .addOnCompleteListener {
-                    // need remove token before register again
+                .addOnSuccessListener {
+                    // the old token is gone: remove it from Qiscus, then register the new one
                     qiscusCore.removeDeviceToken(token)
                     getTokenFcm(qiscusCore)
                 }
                 .addOnFailureListener {
+                    // the old token is still valid: keep it registered
                     qiscusCore.registerDeviceToken(token)
                 }
         } else {
